@@ -35,6 +35,7 @@ import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
+
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -76,6 +77,7 @@ const AdminDashboard = () => {
 
     const {
         loading,
+        refreshing,
         error,
         dashboard,
         lastUpdated,
@@ -120,9 +122,10 @@ const AdminDashboard = () => {
     });
 
     const refresh = useCallback(
-        async (silent = true) => {
+        async (silent = true, force = false) => {
             if (
                 refreshInProgress.current ||
+                navigator.onLine === false ||
                 document.visibilityState !== 'visible'
             ) {
                 return;
@@ -131,10 +134,11 @@ const AdminDashboard = () => {
             refreshInProgress.current = true;
 
             try {
-                await dispatch(
+                return await dispatch(
                     refreshDashboard({
                         type: '/admin',
                         silent,
+                        force,
                     })
                 );
             } finally {
@@ -156,15 +160,19 @@ const AdminDashboard = () => {
     }, [refresh]);
 
     useEffect(() => {
-        const interval = window.setInterval(
-            () => refresh(true),
-            REFRESH_INTERVAL
-        );
+        const interval = window.setInterval(() => {
+            if (
+                !lastUpdated ||
+                Date.now() - lastUpdated >= STALE_TIME
+            ) {
+                refresh(true);
+            }
+        }, REFRESH_INTERVAL);
 
         return () => {
             window.clearInterval(interval);
         };
-    }, [refresh]);
+    }, [lastUpdated, refresh]);
 
     useEffect(() => {
         const handleVisibilityChange = () => {
@@ -196,6 +204,28 @@ const AdminDashboard = () => {
             );
         };
     }, [lastUpdated, refresh]);
+
+    useEffect(() => {
+        const handleOnline = () => {
+            if (
+                document.visibilityState === 'visible'
+            ) {
+                refresh(true);
+            }
+        };
+
+        window.addEventListener(
+            'online',
+            handleOnline
+        );
+
+        return () => {
+            window.removeEventListener(
+                'online',
+                handleOnline
+            );
+        };
+    }, [refresh]);
 
     useEffect(() => {
         const handleRefresh = (event) => {
@@ -652,7 +682,7 @@ const AdminDashboard = () => {
     };
 
     const handleRetry = () => {
-        refresh(true);
+        refresh(true, true);
     };
 
     return (
@@ -666,7 +696,7 @@ const AdminDashboard = () => {
                                 color="inherit"
                                 size="small"
                                 startIcon={<RefreshIcon />}
-                                disabled={loading}
+                                disabled={loading || refreshing}
                                 onClick={handleRetry}
                             >
                                 {t('Retry')}
@@ -933,7 +963,11 @@ const AdminDashboard = () => {
                                     <CampaignOutlinedIcon />
                                 </Box>
 
-                                <Box sx={{ minWidth: 0 }}>
+                                <Box
+                                    sx={{
+                                        minWidth: 0,
+                                    }}
+                                >
                                     <Typography
                                         variant="h6"
                                         fontWeight={800}

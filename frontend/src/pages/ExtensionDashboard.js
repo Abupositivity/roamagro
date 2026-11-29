@@ -49,6 +49,7 @@ const ExtensionDashboard = () => {
 
     const {
         loading,
+        refreshing,
         error,
         dashboard,
         lastUpdated,
@@ -64,9 +65,10 @@ const ExtensionDashboard = () => {
     ] = useState(0);
 
     const refresh = useCallback(
-        async (silent = true) => {
+        async (silent = true, force = false) => {
             if (
                 refreshInProgress.current ||
+                navigator.onLine === false ||
                 document.visibilityState !== "visible"
             ) {
                 return;
@@ -75,10 +77,11 @@ const ExtensionDashboard = () => {
             refreshInProgress.current = true;
 
             try {
-                await dispatch(
+                return await dispatch(
                     refreshDashboard({
                         type: "/extension",
                         silent,
+                        force,
                     })
                 );
             } finally {
@@ -93,15 +96,19 @@ const ExtensionDashboard = () => {
     }, [refresh]);
 
     useEffect(() => {
-        const interval = window.setInterval(
-            () => refresh(true),
-            REFRESH_INTERVAL
-        );
+        const interval = window.setInterval(() => {
+            if (
+                !lastUpdated ||
+                Date.now() - lastUpdated >= STALE_TIME
+            ) {
+                refresh(true);
+            }
+        }, REFRESH_INTERVAL);
 
         return () => {
             window.clearInterval(interval);
         };
-    }, [refresh]);
+    }, [lastUpdated, refresh]);
 
     useEffect(() => {
         const handleVisibilityChange = () => {
@@ -135,6 +142,28 @@ const ExtensionDashboard = () => {
     }, [lastUpdated, refresh]);
 
     useEffect(() => {
+        const handleOnline = () => {
+            if (
+                document.visibilityState === "visible"
+            ) {
+                refresh(true);
+            }
+        };
+
+        window.addEventListener(
+            "online",
+            handleOnline
+        );
+
+        return () => {
+            window.removeEventListener(
+                "online",
+                handleOnline
+            );
+        };
+    }, [refresh]);
+
+    useEffect(() => {
         const handleRefresh = (event) => {
             if (
                 event.detail?.route ===
@@ -166,7 +195,7 @@ const ExtensionDashboard = () => {
     };
 
     const handleRetry = () => {
-        refresh(true);
+        refresh(true, true);
     };
 
     const summary =
@@ -203,7 +232,7 @@ const ExtensionDashboard = () => {
                                 color="inherit"
                                 size="small"
                                 startIcon={<RefreshIcon />}
-                                disabled={loading}
+                                disabled={loading || refreshing}
                                 onClick={handleRetry}
                             >
                                 {t("Retry")}
@@ -306,6 +335,10 @@ const ExtensionDashboard = () => {
                                             <Typography
                                                 variant="h5"
                                                 fontWeight={700}
+                                                sx={{
+                                                    overflowWrap:
+                                                        "anywhere",
+                                                }}
                                             >
                                                 {card.value}
                                             </Typography>

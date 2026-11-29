@@ -4,6 +4,9 @@ import {
     DASHBOARD_FAIL,
     UPDATE_DASHBOARD_POST,
     CLEAR_DASHBOARD_POST,
+    LOGIN_SUCCESS,
+    GOOGLE_LOGIN_SUCCESS,
+    LOGOUT,
 } from '../actions/types';
 
 const initialState = {
@@ -32,6 +35,11 @@ const dashboardReducer = (
     action
 ) => {
     switch (action.type) {
+        case LOGIN_SUCCESS:
+        case GOOGLE_LOGIN_SUCCESS:
+        case LOGOUT:
+            return initialState;
+
         case DASHBOARD_REQUEST: {
             const silent =
                 action.meta?.silent === true;
@@ -56,19 +64,13 @@ const dashboardReducer = (
                 dashboard: action.payload,
             };
 
-        case DASHBOARD_FAIL: {
-            const silent =
-                action.meta?.silent === true;
-
+        case DASHBOARD_FAIL:
             return {
                 ...state,
                 loading: false,
                 refreshing: false,
-                error: silent
-                    ? state.error
-                    : action.payload,
+                error: action.payload,
             };
-        }
 
         case UPDATE_DASHBOARD_POST:
             return {

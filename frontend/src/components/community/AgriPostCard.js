@@ -1498,7 +1498,7 @@ const AgriPostCard = ({
                                 </Alert>
                             )}
 
-                            {imagePreview && (
+                            {editOpen && imagePreview && (
                                 <Box
                                     sx={{
                                         position: 'relative',

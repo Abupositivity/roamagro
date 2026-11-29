@@ -231,7 +231,7 @@ const CommentDialog = ({
                             </Alert>
                         )}
 
-                        {post.comments?.length > 0 ? (
+                        {open && post.comments?.length > 0 ? (
                             post.comments.map(item => (
                                 <CommentItem
                                     key={item._id}

@@ -1,6 +1,10 @@
 import axios from "axios";
 import i18n from "../i18n";
 
+const GEOCODING_CACHE_TTL = 24 * 60 * 60 * 1000;
+const FORECAST_CACHE_TTL = 15 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 100;
+
 const geocodingApi = axios.create({
     baseURL: "https://geocoding-api.open-meteo.com/v1",
     timeout: 10000,
@@ -12,6 +16,142 @@ const weatherApi = axios.create({
 });
 
 const geocodingCache = new Map();
+const forecastCache = new Map();
+
+const geocodingRequests = new Map();
+const forecastRequests = new Map();
+
+const isOffline = () =>
+    typeof navigator !== "undefined" &&
+    navigator.onLine === false;
+
+const ensureOnline = () => {
+    if (isOffline()) {
+        const error = new Error(
+            i18n.t(
+                "Weather is currently unavailable for your location."
+            )
+        );
+
+        error.code = "ERR_OFFLINE";
+
+        throw error;
+    }
+};
+
+const isNetworkFailure = (error) => {
+    const status = error?.response?.status;
+
+    return (
+        isOffline() ||
+        error?.code === "ERR_OFFLINE" ||
+        error?.code === "ERR_NETWORK" ||
+        error?.code === "ECONNABORTED" ||
+        error?.code === "ETIMEDOUT" ||
+        status === 429 ||
+        status >= 500 ||
+        (
+            axios.isAxiosError(error) &&
+            !error.response
+        )
+    );
+};
+
+const getCachedValue = (cache, key) => {
+    const entry = cache.get(key);
+
+    if (!entry) {
+        return null;
+    }
+
+    if (Date.now() >= entry.expiresAt) {
+        cache.delete(key);
+        return null;
+    }
+
+    // Move recently accessed entries to the end.
+    cache.delete(key);
+    cache.set(key, entry);
+
+    return entry.data;
+};
+
+const setCachedValue = (
+    cache,
+    key,
+    data,
+    ttl
+) => {
+    const now = Date.now();
+
+    for (const [entryKey, entry] of cache) {
+        if (now >= entry.expiresAt) {
+            cache.delete(entryKey);
+        }
+    }
+
+    cache.delete(key);
+
+    cache.set(key, {
+        data,
+        expiresAt: now + ttl,
+    });
+
+    while (cache.size > MAX_CACHE_ENTRIES) {
+        const oldestKey =
+            cache.keys().next().value;
+
+        cache.delete(oldestKey);
+    }
+};
+
+const getOrFetch = async (
+    cache,
+    pendingRequests,
+    key,
+    ttl,
+    fetchData
+) => {
+    const cachedData = getCachedValue(
+        cache,
+        key
+    );
+
+    if (cachedData !== null) {
+        return cachedData;
+    }
+
+    if (pendingRequests.has(key)) {
+        return pendingRequests.get(key);
+    }
+
+    ensureOnline();
+
+    const request = Promise.resolve()
+        .then(fetchData)
+        .then((data) => {
+            setCachedValue(
+                cache,
+                key,
+                data,
+                ttl
+            );
+
+            return data;
+        })
+        .finally(() => {
+            if (
+                pendingRequests.get(key) ===
+                request
+            ) {
+                pendingRequests.delete(key);
+            }
+        });
+
+    pendingRequests.set(key, request);
+
+    return request;
+};
 
 const weatherDescriptions = {
     0: "Clear sky",
@@ -117,24 +257,28 @@ const getCoordinatesFromLocation = async (
         normalizedLocation.toLowerCase()
     }|${countryCode || ""}`;
 
-    if (geocodingCache.has(cacheKey)) {
-        return geocodingCache.get(cacheKey);
-    }
+    return getOrFetch(
+        geocodingCache,
+        geocodingRequests,
+        cacheKey,
+        GEOCODING_CACHE_TTL,
+        async () => {
+            const params = {
+                name: normalizedLocation,
+                count: 10,
+                language: "en",
+                format: "json",
+            };
 
-    const params = {
-        name: normalizedLocation,
-        count: 10,
-        language: "en",
-        format: "json",
-    };
+            if (countryCode) {
+                params.countryCode = countryCode;
+            }
 
-    if (countryCode) {
-        params.countryCode = countryCode;
-    }
+            const response = await geocodingApi.get(
+                "/search",
+                { params }
+            );
 
-    const request = geocodingApi
-        .get("/search", { params })
-        .then((response) => {
             const results =
                 response.data?.results || [];
 
@@ -169,15 +313,8 @@ const getCoordinatesFromLocation = async (
                 admin1: result.admin1 || null,
                 timezone: result.timezone || null,
             };
-        })
-        .catch((error) => {
-            geocodingCache.delete(cacheKey);
-            throw error;
-        });
-
-    geocodingCache.set(cacheKey, request);
-
-    return request;
+        }
+    );
 };
 
 const getCoordinatesFromBrowser = () =>
@@ -295,6 +432,10 @@ const getCoordinatesFromFallbackLocations =
                     fallbacks
                 );
             } catch (error) {
+                if (isNetworkFailure(error)) {
+                    throw error;
+                }
+
                 lastError = error;
             }
         }
@@ -310,46 +451,59 @@ const getCoordinatesFromFallbackLocations =
     };
 
 const getForecast = async (coordinates) => {
-    const response = await weatherApi.get(
-        "/forecast",
-        {
-            params: {
-                latitude:
-                    coordinates.latitude,
-                longitude:
-                    coordinates.longitude,
+    const cacheKey = `${
+        coordinates.latitude
+    }|${coordinates.longitude}`;
 
-                current: [
-                    "temperature_2m",
-                    "apparent_temperature",
-                    "relative_humidity_2m",
-                    "precipitation",
-                    "rain",
-                    "showers",
-                    "weather_code",
-                    "is_day",
-                    "wind_speed_10m",
-                ].join(","),
+    const data = await getOrFetch(
+        forecastCache,
+        forecastRequests,
+        cacheKey,
+        FORECAST_CACHE_TTL,
+        async () => {
+            const response = await weatherApi.get(
+                "/forecast",
+                {
+                    params: {
+                        latitude:
+                            coordinates.latitude,
+                        longitude:
+                            coordinates.longitude,
 
-                daily: [
-                    "weather_code",
-                    "temperature_2m_max",
-                    "temperature_2m_min",
-                    "precipitation_sum",
-                    "precipitation_probability_max",
-                    "wind_speed_10m_max",
-                ].join(","),
+                        current: [
+                            "temperature_2m",
+                            "apparent_temperature",
+                            "relative_humidity_2m",
+                            "precipitation",
+                            "rain",
+                            "showers",
+                            "weather_code",
+                            "is_day",
+                            "wind_speed_10m",
+                        ].join(","),
 
-                forecast_days: 2,
-                timezone: "auto",
-                temperature_unit: "celsius",
-                wind_speed_unit: "kmh",
-                precipitation_unit: "mm",
-            },
+                        daily: [
+                            "weather_code",
+                            "temperature_2m_max",
+                            "temperature_2m_min",
+                            "precipitation_sum",
+                            "precipitation_probability_max",
+                            "wind_speed_10m_max",
+                        ].join(","),
+
+                        forecast_days: 2,
+                        timezone: "auto",
+                        temperature_unit: "celsius",
+                        wind_speed_unit: "kmh",
+                        precipitation_unit: "mm",
+                    },
+                }
+            );
+
+            return response.data;
         }
     );
 
-    const data = response.data;
     const current = data.current || {};
     const daily = data.daily || {};
 
@@ -441,7 +595,13 @@ const getWeather = async (
                 fallbacks
             );
     } catch (locationError) {
+        if (isNetworkFailure(locationError)) {
+            throw locationError;
+        }
+
         try {
+            ensureOnline();
+
             coordinates =
                 await getCoordinatesFromBrowser();
         } catch (browserError) {

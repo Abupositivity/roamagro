@@ -2,6 +2,7 @@ import React, {
     memo,
     useCallback,
     useEffect,
+    useRef,
     useState
 } from "react";
 import {
@@ -22,10 +23,10 @@ import { useTranslation } from "react-i18next";
 import weatherService from "../../services/weatherService";
 
 const WEATHER_REFRESH_INTERVAL = 15 * 60 * 1000;
-const WEATHER_STALE_TIME = 5 * 60 * 1000;
+const WEATHER_STALE_TIME = WEATHER_REFRESH_INTERVAL;
 
 const DashboardHeader = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
 
     const user = useSelector(
         state => state.auth.user
@@ -33,7 +34,20 @@ const DashboardHeader = () => {
 
     const [weather, setWeather] = useState(null);
     const [weatherLoading, setWeatherLoading] = useState(true);
-    const [lastWeatherUpdate, setLastWeatherUpdate] = useState(null);
+
+    const weatherRef = useRef(null);
+    const lastWeatherUpdateRef = useRef(0);
+    const weatherRequestRef = useRef(null);
+    const requestVersionRef = useRef(0);
+
+    const language =
+        i18n.resolvedLanguage || i18n.language;
+
+    const userKey =
+        user?._id ||
+        user?.id ||
+        user?.email ||
+        (user ? "authenticated" : null);
 
     const hour = new Date().getHours();
 
@@ -61,33 +75,95 @@ const DashboardHeader = () => {
         || "R";
 
     const loadWeather = useCallback(
-        async () => {
-            setWeatherLoading(true);
+        async (force = false) => {
+            if (!userKey) {
+                setWeatherLoading(false);
+                return;
+            }
 
-            try {
-                const data = await weatherService.getWeather(
-                    user?.location,
-                    {
-                        lga: user?.lga,
-                        state: user?.state,
-                        location: user?.location
-                    }
+            if (navigator.onLine === false) {
+                setWeatherLoading(false);
+                return;
+            }
+
+            if (weatherRequestRef.current) {
+                return;
+            }
+
+            if (
+                !force &&
+                lastWeatherUpdateRef.current &&
+                Date.now() - lastWeatherUpdateRef.current <
+                    WEATHER_STALE_TIME
+            ) {
+                return;
+            }
+
+            const requestVersion =
+                requestVersionRef.current;
+
+            if (!weatherRef.current) {
+                setWeatherLoading(true);
+            }
+
+            const request = Promise.resolve()
+                .then(() =>
+                    weatherService.getWeather(
+                        user?.location,
+                        {
+                            lga: user?.lga,
+                            state: user?.state,
+                            location: user?.location
+                        }
+                    )
                 );
 
-                setWeather(data);
-                setLastWeatherUpdate(Date.now());
-            } catch (error) {
-                setWeather(null);
+            weatherRequestRef.current = request;
 
+            try {
+                const data = await request;
+
+                if (
+                    requestVersion !==
+                    requestVersionRef.current
+                ) {
+                    return;
+                }
+
+                weatherRef.current = data;
+                lastWeatherUpdateRef.current = Date.now();
+
+                setWeather(data);
+            } catch (error) {
+                if (
+                    requestVersion !==
+                    requestVersionRef.current
+                ) {
+                    return;
+                }
+
+                // Preserve previously loaded weather.
                 console.warn(
                     "Weather unavailable:",
                     error?.message
                 );
             } finally {
-                setWeatherLoading(false);
+                if (
+                    weatherRequestRef.current === request
+                ) {
+                    weatherRequestRef.current = null;
+                }
+
+                if (
+                    requestVersion ===
+                    requestVersionRef.current
+                ) {
+                    setWeatherLoading(false);
+                }
             }
         },
         [
+            userKey,
             user?.lga,
             user?.state,
             user?.location
@@ -95,12 +171,31 @@ const DashboardHeader = () => {
     );
 
     useEffect(() => {
-        loadWeather();
-    }, [loadWeather]);
+        requestVersionRef.current += 1;
+
+        weatherRequestRef.current = null;
+        weatherRef.current = null;
+        lastWeatherUpdateRef.current = 0;
+
+        setWeather(null);
+        setWeatherLoading(Boolean(userKey));
+
+        if (userKey) {
+            loadWeather(true);
+        }
+
+        return () => {
+            requestVersionRef.current += 1;
+            weatherRequestRef.current = null;
+        };
+    }, [userKey, loadWeather]);
 
     useEffect(() => {
         const interval = window.setInterval(() => {
-            if (document.visibilityState === "visible") {
+            if (
+                document.visibilityState === "visible" &&
+                navigator.onLine !== false
+            ) {
                 loadWeather();
             }
         }, WEATHER_REFRESH_INTERVAL);
@@ -112,15 +207,21 @@ const DashboardHeader = () => {
 
     useEffect(() => {
         const handleVisibilityChange = () => {
-            if (document.visibilityState !== "visible") {
+            if (
+                document.visibilityState !== "visible" ||
+                navigator.onLine === false
+            ) {
                 return;
             }
 
+            loadWeather();
+        };
+
+        const handleOnline = () => {
             if (
-                !lastWeatherUpdate ||
-                Date.now() - lastWeatherUpdate >= WEATHER_STALE_TIME
+                document.visibilityState === "visible"
             ) {
-                loadWeather();
+                loadWeather(true);
             }
         };
 
@@ -129,13 +230,29 @@ const DashboardHeader = () => {
             handleVisibilityChange
         );
 
+        window.addEventListener(
+            "online",
+            handleOnline
+        );
+
         return () => {
             document.removeEventListener(
                 "visibilitychange",
                 handleVisibilityChange
             );
+
+            window.removeEventListener(
+                "online",
+                handleOnline
+            );
         };
-    }, [lastWeatherUpdate, loadWeather]);
+    }, [loadWeather]);
+
+    useEffect(() => {
+        if (weatherRef.current) {
+            loadWeather(true);
+        }
+    }, [language, loadWeather]);
 
     return (
         <Paper
@@ -196,7 +313,7 @@ const DashboardHeader = () => {
             </Stack>
 
             <Box mt={3}>
-                {weatherLoading ? (
+                {weatherLoading && !weather ? (
                     <Stack
                         direction="row"
                         spacing={1}

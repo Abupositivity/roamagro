@@ -22,6 +22,12 @@ import NotificationsIcon from '@mui/icons-material/Notifications';
 
 import{useTranslation}from'react-i18next';
 
+import{
+    getAvatarImage
+}from'../../utils/cloudinaryImage';
+
+const NOTIFICATION_AVATAR_SIZE=138;
+
 const NotificationItem=({notification,onClick})=>{
     const{t}=useTranslation();
 
@@ -79,6 +85,11 @@ const NotificationItem=({notification,onClick})=>{
         notification.sender?.name||
         t('Someone');
 
+    const profilePhoto=getAvatarImage(
+        notification.sender?.profilePhoto,
+        NOTIFICATION_AVATAR_SIZE
+    );
+
     return(
         <ListItem
             button
@@ -95,8 +106,16 @@ const NotificationItem=({notification,onClick})=>{
         >
             <ListItemAvatar>
                 <Avatar
-                    src={notification.sender?.profilePhoto||undefined}
+                    src={profilePhoto||undefined}
                     alt={senderName}
+                    slotProps={{
+                        img:{
+                            loading:'lazy',
+                            decoding:'async',
+                            width:46,
+                            height:46
+                        }
+                    }}
                     sx={{
                         bgcolor:getColor(),
                         width:{xs:42,sm:46},

@@ -10,6 +10,8 @@ import {
     CLEAR_DASHBOARD_POST,
 } from './types';
 
+let activeDashboardRequest = null;
+
 const getError = (error) =>
     error?.response?.data?.message ||
     error?.message ||
@@ -18,10 +20,52 @@ const getError = (error) =>
 const getEndpoint = (type = '') =>
     type ? `/dashboard${type}` : '/dashboard';
 
+const isOffline = () =>
+    typeof navigator !== 'undefined' &&
+    navigator.onLine === false;
+
+const getSessionToken = () =>
+    localStorage.getItem('token');
+
+const isCurrentSession = (request) =>
+    activeDashboardRequest === request &&
+    request.token === getSessionToken();
+
+const beginDashboardRequest = () => {
+    const token = getSessionToken();
+
+    if (
+        activeDashboardRequest &&
+        activeDashboardRequest.token === token
+    ) {
+        return null;
+    }
+
+    const request = { token };
+
+    activeDashboardRequest = request;
+
+    return request;
+};
+
+const finishDashboardRequest = (request) => {
+    if (activeDashboardRequest === request) {
+        activeDashboardRequest = null;
+    }
+};
+
 export const fetchDashboard =
     (type = '', options = {}) =>
     async (dispatch, getState) => {
         const { silent = false } = options;
+
+        if (isOffline()) {
+            return {
+                success: false,
+                skipped: true,
+                offline: true,
+            };
+        }
 
         const dashboardState = getState().dashboard;
 
@@ -35,15 +79,31 @@ export const fetchDashboard =
             };
         }
 
-        dispatch({
-            type: DASHBOARD_REQUEST,
-            meta: { silent },
-        });
+        const request = beginDashboardRequest();
+
+        if (!request) {
+            return {
+                success: false,
+                skipped: true,
+            };
+        }
 
         try {
+            dispatch({
+                type: DASHBOARD_REQUEST,
+                meta: { silent },
+            });
+
             const res = await api.get(
                 getEndpoint(type)
             );
+
+            if (!isCurrentSession(request)) {
+                return {
+                    success: false,
+                    skipped: true,
+                };
+            }
 
             dispatch({
                 type: DASHBOARD_SUCCESS,
@@ -56,6 +116,13 @@ export const fetchDashboard =
                 data: res.data.data,
             };
         } catch (error) {
+            if (!isCurrentSession(request)) {
+                return {
+                    success: false,
+                    skipped: true,
+                };
+            }
+
             const message = getError(error);
 
             dispatch({
@@ -68,6 +135,8 @@ export const fetchDashboard =
                 success: false,
                 message,
             };
+        } finally {
+            finishDashboardRequest(request);
         }
     };
 
@@ -79,6 +148,14 @@ export const refreshDashboard =
             silent = true,
             force = false,
         } = options;
+
+        if (isOffline()) {
+            return {
+                success: false,
+                skipped: true,
+                offline: true,
+            };
+        }
 
         const state = getState();
 
@@ -92,63 +169,117 @@ export const refreshDashboard =
             };
         }
 
-        // Load supporting datasets on the first refresh.
-        // Subsequent polling refreshes the dashboard endpoint.
-        // A forced refresh also reloads supporting datasets.
+        const request = beginDashboardRequest();
+
+        if (!request) {
+            return {
+                success: false,
+                skipped: true,
+            };
+        }
+
         const loadSupportingData =
             force ||
             !state.dashboard?.lastUpdated;
 
-        dispatch({
-            type: DASHBOARD_REQUEST,
-            meta: { silent },
-        });
-
         const supportingRequests = [];
 
-        if (loadSupportingData) {
-            if (
-                force ||
-                !state.farmProjects?.projects?.length
-            ) {
-                supportingRequests.push(
-                    dispatch(fetchFarmProjects())
-                );
-            }
+        const addSupportingRequest = (action) => {
+            const supportingRequest =
+                Promise.resolve().then(() => {
+                    if (
+                        !isCurrentSession(request) ||
+                        isOffline()
+                    ) {
+                        return {
+                            success: false,
+                            skipped: true,
+                        };
+                    }
 
-            if (
-                force ||
-                !state.marketplace?.listings?.length
-            ) {
-                supportingRequests.push(
-                    dispatch(
-                        fetchListings({
-                            page: 1,
-                            limit: 12,
-                        })
-                    )
-                );
-            }
+                    return dispatch(action());
+                });
 
-            if (
-                force ||
-                !state.priceIndex?.priceIndex?.length
-            ) {
-                supportingRequests.push(
-                    dispatch(
-                        fetchPriceIndex({
-                            page: 1,
-                            limit: 12,
-                        })
-                    )
-                );
-            }
-        }
+            supportingRequests.push(
+                supportingRequest
+            );
+        };
 
         try {
-            const res = await api.get(
-                getEndpoint(type)
-            );
+            dispatch({
+                type: DASHBOARD_REQUEST,
+                meta: { silent },
+            });
+
+            if (loadSupportingData) {
+                if (
+                    (
+                        force ||
+                        !state.farmProjects?.projects?.length
+                    ) &&
+                    !state.farmProjects?.loading
+                ) {
+                    addSupportingRequest(
+                        () => fetchFarmProjects()
+                    );
+                }
+
+                if (
+                    (
+                        force ||
+                        !state.marketplace?.listings?.length
+                    ) &&
+                    !state.marketplace?.loading &&
+                    !state.marketplace?.loadingMore
+                ) {
+                    addSupportingRequest(
+                        () =>
+                            fetchListings({
+                                page: 1,
+                                limit: 12,
+                            })
+                    );
+                }
+
+                if (
+                    (
+                        force ||
+                        !state.priceIndex?.priceIndex?.length
+                    ) &&
+                    !state.priceIndex?.loading &&
+                    !state.priceIndex?.loadingMore
+                ) {
+                    addSupportingRequest(
+                        () =>
+                            fetchPriceIndex({
+                                page: 1,
+                                limit: 12,
+                            })
+                    );
+                }
+            }
+
+            const [
+                dashboardResult,
+            ] = await Promise.allSettled([
+                api.get(getEndpoint(type)),
+                ...supportingRequests,
+            ]);
+
+            if (!isCurrentSession(request)) {
+                return {
+                    success: false,
+                    skipped: true,
+                };
+            }
+
+            if (
+                dashboardResult.status === 'rejected'
+            ) {
+                throw dashboardResult.reason;
+            }
+
+            const res = dashboardResult.value;
 
             dispatch({
                 type: DASHBOARD_SUCCESS,
@@ -156,20 +287,18 @@ export const refreshDashboard =
                 meta: { silent },
             });
 
-            // Supporting requests are independent of the
-            // main dashboard request. Their failures should
-            // not cause a successful dashboard load to fail.
-            if (supportingRequests.length > 0) {
-                await Promise.allSettled(
-                    supportingRequests
-                );
-            }
-
             return {
                 success: true,
                 data: res.data.data,
             };
         } catch (error) {
+            if (!isCurrentSession(request)) {
+                return {
+                    success: false,
+                    skipped: true,
+                };
+            }
+
             const message = getError(error);
 
             dispatch({
@@ -182,6 +311,8 @@ export const refreshDashboard =
                 success: false,
                 message,
             };
+        } finally {
+            finishDashboardRequest(request);
         }
     };
 
