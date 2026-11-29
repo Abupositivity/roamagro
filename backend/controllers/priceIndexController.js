@@ -4,6 +4,73 @@ const asyncHandler = require('../middleware/asyncHandler');
 
 const AppError = require('../utils/AppError');
 
+const DEFAULT_PAGE_SIZE = 12;
+const MAX_PAGE_SIZE = 50;
+const MAX_PAGE_NUMBER = 1000000;
+const MAX_SEARCH_LENGTH = 150;
+const MAX_FILTER_LENGTH = 150;
+
+const escapeRegex = (value) =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const parsePaginationValue = (
+    value,
+    defaultValue,
+    max,
+    label
+) => {
+    if (value === undefined) {
+        return defaultValue;
+    }
+
+    if (
+        typeof value !== 'string' ||
+        !/^\d+$/.test(value)
+    ) {
+        throw new AppError(
+            `${label} must be a positive integer.`,
+            400
+        );
+    }
+
+    const number = Number(value);
+
+    if (
+        !Number.isSafeInteger(number) ||
+        number < 1 ||
+        number > max
+    ) {
+        throw new AppError(
+            `${label} must be between 1 and ${max}.`,
+            400
+        );
+    }
+
+    return number;
+};
+
+const normalizeQueryText = (
+    value,
+    max,
+    label
+) => {
+    if (value === undefined) {
+        return '';
+    }
+
+    if (
+        typeof value !== 'string' ||
+        value.trim().length > max
+    ) {
+        throw new AppError(
+            `${label} must be a string of at most ${max} characters.`,
+            400
+        );
+    }
+
+    return value.trim();
+};
+
 // Create Price Entry
 exports.createPriceIndex = asyncHandler(
     async (req, res) => {
@@ -27,24 +94,51 @@ exports.createPriceIndex = asyncHandler(
 // Get Price Index
 exports.getPriceIndexes = asyncHandler(
     async (req, res) => {
-        const {
-            page = 1,
-            limit = 12,
-            search = '',
-            category = '',
-            location = '',
-            mine = 'false',
-        } = req.query;
-
-        const currentPage = Math.max(
-            Number(page) || 1,
-            1
+        const currentPage = parsePaginationValue(
+            req.query.page,
+            1,
+            MAX_PAGE_NUMBER,
+            'Page'
         );
 
-        const pageLimit = Math.min(
-            Math.max(Number(limit) || 12, 1),
-            50
+        const pageLimit = parsePaginationValue(
+            req.query.limit,
+            DEFAULT_PAGE_SIZE,
+            MAX_PAGE_SIZE,
+            'Limit'
         );
+
+        const search = normalizeQueryText(
+            req.query.search,
+            MAX_SEARCH_LENGTH,
+            'Search'
+        );
+
+        const category = normalizeQueryText(
+            req.query.category,
+            MAX_FILTER_LENGTH,
+            'Category'
+        );
+
+        const location = normalizeQueryText(
+            req.query.location,
+            MAX_FILTER_LENGTH,
+            'Location'
+        );
+
+        const mine = req.query.mine === undefined
+            ? 'false'
+            : req.query.mine;
+
+        if (
+            mine !== 'true' &&
+            mine !== 'false'
+        ) {
+            throw new AppError(
+                'Mine must be true or false.',
+                400
+            );
+        }
 
         const skip =
             (currentPage - 1) * pageLimit;
@@ -52,9 +146,9 @@ exports.getPriceIndexes = asyncHandler(
         const query = {};
 
         // Search product, location or market
-        if (search.trim()) {
+        if (search) {
             const searchRegex = new RegExp(
-                search.trim(),
+                escapeRegex(search),
                 'i'
             );
 
@@ -94,6 +188,7 @@ exports.getPriceIndexes = asyncHandler(
                 .populate('user', 'name')
                 .sort({
                     createdAt: -1,
+                    _id: -1,
                 })
                 .skip(skip)
                 .limit(pageLimit),

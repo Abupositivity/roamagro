@@ -56,6 +56,33 @@ const PriceIndexSchema = new mongoose.Schema(
     }
 );
 
+// Default price listing
+PriceIndexSchema.index({
+    createdAt: -1,
+    _id: -1,
+});
+
+// Personal prices
+PriceIndexSchema.index({
+    user: 1,
+    createdAt: -1,
+    _id: -1,
+});
+
+// Category filtering
+PriceIndexSchema.index({
+    category: 1,
+    createdAt: -1,
+    _id: -1,
+});
+
+// Location filtering
+PriceIndexSchema.index({
+    location: 1,
+    createdAt: -1,
+    _id: -1,
+});
+
 module.exports =
     mongoose.model(
         'PriceIndex',

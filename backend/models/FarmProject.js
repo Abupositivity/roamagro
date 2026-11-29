@@ -377,15 +377,26 @@ FarmProjectSchema.virtual('calculatedProfit').get(function () {
 FarmProjectSchema.virtual('completedActivities').get(function () {
     return this.activities.filter(a => a.completed).length;
 });
+
 FarmProjectSchema.virtual('pendingActivities').get(function () {
     return this.activities.filter(a => !a.completed).length;
 });
+
 FarmProjectSchema.virtual('completedTasks').get(function(){
 return(this.tasks||[]).filter(task=>task.completed).length;
 });
 
 FarmProjectSchema.virtual('pendingTasks').get(function(){
 return(this.tasks||[]).filter(task=>!task.completed).length;
+});
+
+/**
+ * User-specific project retrieval index
+ */
+FarmProjectSchema.index({
+    user: 1,
+    createdAt: -1,
+    _id: -1,
 });
 
 module.exports = mongoose.model('FarmProject', FarmProjectSchema);

@@ -164,4 +164,16 @@ UserSchema.methods.matchPassword = async function (enteredPassword) {
     return await bcrypt.compare(enteredPassword, this.password);
 };
 
+UserSchema.index({
+    accountStatus: 1,
+    name: 1,
+    _id: 1
+});
+
+UserSchema.index({
+    accountStatus: 1,
+    createdAt: -1,
+    _id: -1
+});
+
 module.exports = mongoose.model('User', UserSchema);

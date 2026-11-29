@@ -182,6 +182,7 @@ exports.getFarmProjects = asyncHandler(
       user: req.user._id,
     }).sort({
       createdAt: -1,
+      _id: -1,
     });
 
     const formattedProjects =
@@ -274,7 +275,11 @@ exports.getFarmDashboardSummary = asyncHandler(
   async (req, res) => {
     const projects = await FarmProject.find({
       user: req.user._id,
-    });
+    })
+      .select(
+        "status activities.status activities.dueDate tasks.status expenses.amount harvests.totalValue -_id",
+      )
+      .lean();
 
     let totalIncome = 0;
     let totalExpenses = 0;

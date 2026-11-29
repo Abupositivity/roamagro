@@ -22,6 +22,7 @@ const upload = require('../middleware/uploadImage');
 const {
     createTipValidation,
     updateTipValidation,
+    getTipsValidation,
 } = require('../validators/agriFeedValidator');
 
 const optionalAuthenticate = (req, res, next) => {
@@ -40,6 +41,8 @@ router.get(
 router.get(
     '/',
     optionalAuthenticate,
+    getTipsValidation,
+    validateRequest,
     getTips
 );
 

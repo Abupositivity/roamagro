@@ -20,7 +20,9 @@ exports.createPriceAlert = asyncHandler(async (req, res) => {
         targetPrice: normalizedTargetPrice,
         alertType,
         active: true,
-    });
+    })
+        .select('_id')
+        .lean();
 
     if (existingAlert) {
         return res.status(409).json({
@@ -55,6 +57,7 @@ exports.getPriceAlerts = asyncHandler(async (req, res) => {
     })
         .sort({
             createdAt: -1,
+            _id: -1,
         })
         .lean();
 
@@ -66,7 +69,7 @@ exports.getPriceAlerts = asyncHandler(async (req, res) => {
 });
 
 exports.deletePriceAlert = asyncHandler(async (req, res) => {
-    const alert = await PriceAlert.findOne({
+    const alert = await PriceAlert.findOneAndDelete({
         _id: req.params.id,
         user: req.user._id,
     });
@@ -77,8 +80,6 @@ exports.deletePriceAlert = asyncHandler(async (req, res) => {
             message: 'Price alert not found.',
         });
     }
-
-    await alert.deleteOne();
 
     res.status(200).json({
         success: true,

@@ -21,6 +21,8 @@ const MAX_IMAGE_LENGTH = 2048;
 const MAX_COMMENT_LENGTH = 1000;
 const MAX_SEARCH_LENGTH = 100;
 const MAX_PAGE_SIZE = 50;
+const MAX_PAGE_NUMBER = 1000000;
+const DEFAULT_PAGE_SIZE = 15;
 
 const isAdmin = (req) => req.user?.role === 'admin';
 
@@ -218,19 +220,56 @@ const findTipOrThrow = async (id, session = null) => {
     return tip;
 };
 
+const parsePaginationValue = (
+    value,
+    defaultValue,
+    max,
+    label
+) => {
+    if (value === undefined) {
+        return defaultValue;
+    }
+
+    if (
+        typeof value !== 'string' ||
+        !/^\d+$/.test(value)
+    ) {
+        throw new AppError(
+            `${label} must be an integer between 1 and ${max}.`,
+            400
+        );
+    }
+
+    const parsed = Number(value);
+
+    if (
+        !Number.isSafeInteger(parsed) ||
+        parsed < 1 ||
+        parsed > max
+    ) {
+        throw new AppError(
+            `${label} must be an integer between 1 and ${max}.`,
+            400
+        );
+    }
+
+    return parsed;
+};
+
 const getPagination = (query) => {
-    const parsedPage = Number.parseInt(query.page, 10);
-    const parsedLimit = Number.parseInt(query.limit, 10);
+    const page = parsePaginationValue(
+        query.page,
+        1,
+        MAX_PAGE_NUMBER,
+        'Page'
+    );
 
-    const page =
-        Number.isSafeInteger(parsedPage) && parsedPage > 0
-            ? Math.min(parsedPage, 1000000)
-            : 1;
-
-    const limit =
-        Number.isSafeInteger(parsedLimit) && parsedLimit > 0
-            ? Math.min(parsedLimit, MAX_PAGE_SIZE)
-            : 15;
+    const limit = parsePaginationValue(
+        query.limit,
+        DEFAULT_PAGE_SIZE,
+        MAX_PAGE_SIZE,
+        'Limit'
+    );
 
     return {
         page,
@@ -404,18 +443,20 @@ exports.getTips = asyncHandler(async (req, res) => {
 
     const { page, limit, skip } = getPagination(req.query);
 
-    const total = await AgriTip.countDocuments(query);
+    const [total, tips] = await Promise.all([
+        AgriTip.countDocuments(query),
 
-    const tips = await AgriTip.find(query)
-        .populate('createdBy', PUBLIC_USER_FIELDS)
-        .populate('comments.user', PUBLIC_USER_FIELDS)
-        .sort({
-            priority: -1,
-            createdAt: -1,
-            _id: -1,
-        })
-        .skip(skip)
-        .limit(limit);
+        AgriTip.find(query)
+            .populate('createdBy', PUBLIC_USER_FIELDS)
+            .populate('comments.user', PUBLIC_USER_FIELDS)
+            .sort({
+                priority: -1,
+                createdAt: -1,
+                _id: -1,
+            })
+            .skip(skip)
+            .limit(limit),
+    ]);
 
     const totalPages = Math.ceil(total / limit);
 
@@ -441,7 +482,10 @@ exports.getFeaturedTips = asyncHandler(async (req, res) => {
     })
         .populate('createdBy', PUBLIC_USER_FIELDS)
         .populate('comments.user', PUBLIC_USER_FIELDS)
-        .sort({ createdAt: -1 })
+        .sort({
+            createdAt: -1,
+            _id: -1,
+        })
         .limit(6);
 
     return res.status(200).json({

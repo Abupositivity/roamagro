@@ -18,6 +18,9 @@ const MAX_TITLE_LENGTH = 200;
 const MAX_CONTENT_LENGTH = 5000;
 const MAX_COMMENT_LENGTH = 1000;
 const MAX_IMAGE_LENGTH = 2048;
+const DEFAULT_PAGE_SIZE = 15;
+const MAX_PAGE_SIZE = 50;
+const MAX_PAGE_NUMBER = 1000000;
 
 const escapeRegex = (value) =>
     value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -75,17 +78,56 @@ const validateImage = (value, currentImage = '') => {
     return value;
 };
 
+const parsePaginationValue = (
+    value,
+    defaultValue,
+    max,
+    label
+) => {
+    if (value === undefined) {
+        return defaultValue;
+    }
+
+    if (
+        typeof value !== 'string' ||
+        !/^\d+$/.test(value)
+    ) {
+        throw new AppError(
+            `${label} must be an integer between 1 and ${max}.`,
+            400
+        );
+    }
+
+    const number = Number(value);
+
+    if (
+        !Number.isSafeInteger(number) ||
+        number < 1 ||
+        number > max
+    ) {
+        throw new AppError(
+            `${label} must be an integer between 1 and ${max}.`,
+            400
+        );
+    }
+
+    return number;
+};
+
 const getPagination = (query) => {
-    const requestedPage = Number.parseInt(query.page, 10);
-    const requestedLimit = Number.parseInt(query.limit, 10);
+    const page = parsePaginationValue(
+        query.page,
+        1,
+        MAX_PAGE_NUMBER,
+        'Page'
+    );
 
-    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0
-        ? requestedPage
-        : 1;
-
-    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0
-        ? Math.min(requestedLimit, 50)
-        : 15;
+    const limit = parsePaginationValue(
+        query.limit,
+        DEFAULT_PAGE_SIZE,
+        MAX_PAGE_SIZE,
+        'Limit'
+    );
 
     return {
         page,
@@ -249,8 +291,25 @@ exports.getCommunityPosts = asyncHandler(async (req, res) => {
             false
         );
 
-    const mine = req.query.mine === 'true' || req.query.mine === '1';
-    const filter = { status: 'Active' };
+    const mineValue = req.query.mine === undefined
+        ? 'false'
+        : req.query.mine;
+
+    if (
+        typeof mineValue !== 'string' ||
+        !['true', 'false', '1', '0'].includes(mineValue)
+    ) {
+        throw new AppError(
+            'Mine must be true, false, 1 or 0.',
+            400
+        );
+    }
+
+    const mine = mineValue === 'true' || mineValue === '1';
+
+    const filter = {
+        status: 'Active',
+    };
 
     if (mine) {
         filter.user = req.user._id;
@@ -261,7 +320,10 @@ exports.getCommunityPosts = asyncHandler(async (req, res) => {
     }
 
     if (search) {
-        const searchRegex = new RegExp(escapeRegex(search), 'i');
+        const searchRegex = new RegExp(
+            escapeRegex(search),
+            'i'
+        );
 
         filter.$or = [
             { title: searchRegex },
@@ -279,7 +341,7 @@ exports.getCommunityPosts = asyncHandler(async (req, res) => {
                 { recipient: req.user._id },
             ],
         })
-            .select('requester recipient')
+            .select('requester recipient -_id')
             .lean();
 
         const currentUserId = String(req.user._id);
@@ -291,39 +353,60 @@ exports.getCommunityPosts = asyncHandler(async (req, res) => {
         ));
     }
 
-    const total = await CommunityPost.countDocuments(filter);
+    const sort = {
+        featured: -1,
+        createdAt: -1,
+        _id: -1,
+    };
 
-    const orderedPostIds = await CommunityPost.aggregate([
-        { $match: filter },
-        {
-            $addFields: {
-                connectionPriority: {
-                    $cond: [
-                        { $in: ['$user', connectedUserIds] },
-                        1,
-                        0,
-                    ],
+    const retrievePosts = async () => {
+        // Direct indexed retrieval when connection
+        // prioritization is unnecessary.
+        if (mine || connectedUserIds.length === 0) {
+            return CommunityPost.find(filter)
+                .sort(sort)
+                .skip(skip)
+                .limit(limit)
+                .populate('user', PUBLIC_USER_FIELDS)
+                .populate('comments.user', PUBLIC_USER_FIELDS)
+                .lean();
+        }
+
+        // Preserve connections-first feed ordering.
+        const orderedPostIds = await CommunityPost.aggregate([
+            { $match: filter },
+            {
+                $addFields: {
+                    connectionPriority: {
+                        $cond: [
+                            { $in: ['$user', connectedUserIds] },
+                            1,
+                            0,
+                        ],
+                    },
                 },
             },
-        },
-        {
-            $sort: {
-                connectionPriority: -1,
-                featured: -1,
-                createdAt: -1,
-                _id: -1,
+            {
+                $sort: {
+                    connectionPriority: -1,
+                    ...sort,
+                },
             },
-        },
-        { $skip: skip },
-        { $limit: limit },
-        { $project: { _id: 1 } },
-    ]);
+            { $skip: skip },
+            { $limit: limit },
+            { $project: { _id: 1 } },
+        ]);
 
-    const postIds = orderedPostIds.map((post) => post._id);
-    let posts = [];
+        const postIds = orderedPostIds.map(
+            (post) => post._id
+        );
 
-    if (postIds.length) {
+        if (postIds.length === 0) {
+            return [];
+        }
+
         const fetchedPosts = await CommunityPost.find({
+            ...filter,
             _id: { $in: postIds },
         })
             .populate('user', PUBLIC_USER_FIELDS)
@@ -331,13 +414,20 @@ exports.getCommunityPosts = asyncHandler(async (req, res) => {
             .lean();
 
         const postMap = new Map(
-            fetchedPosts.map((post) => [String(post._id), post])
+            fetchedPosts.map(
+                (post) => [String(post._id), post]
+            )
         );
 
-        posts = postIds
+        return postIds
             .map((id) => postMap.get(String(id)))
             .filter(Boolean);
-    }
+    };
+
+    const [total, posts] = await Promise.all([
+        CommunityPost.countDocuments(filter),
+        retrievePosts(),
+    ]);
 
     const totalPages = Math.ceil(total / limit);
 
@@ -365,7 +455,10 @@ exports.getFeaturedPosts = asyncHandler(async (req, res) => {
     })
         .populate('user', PUBLIC_USER_FIELDS)
         .populate('comments.user', PUBLIC_USER_FIELDS)
-        .sort({ createdAt: -1 })
+        .sort({
+            createdAt: -1,
+            _id: -1,
+        })
         .limit(5);
 
     return res.status(200).json({

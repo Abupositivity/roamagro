@@ -129,4 +129,18 @@ AgriTipSchema.index({
     sharedBy: 1
 });
 
+AgriTipSchema.index({
+    status: 1,
+    priority: -1,
+    createdAt: -1,
+    _id: -1
+});
+
+AgriTipSchema.index({
+    createdBy: 1,
+    priority: -1,
+    createdAt: -1,
+    _id: -1
+});
+
 module.exports = mongoose.model('AgriTip', AgriTipSchema);

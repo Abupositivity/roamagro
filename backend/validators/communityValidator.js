@@ -1,4 +1,4 @@
-const { body } = require('express-validator');
+const { body, query } = require('express-validator');
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_CONTENT_LENGTH = 5000;
@@ -6,6 +6,45 @@ const MIN_CONTENT_LENGTH = 5;
 const MAX_CATEGORY_LENGTH = 100;
 const MAX_COMMENT_LENGTH = 1000;
 const MAX_IMAGE_URL_LENGTH = 2048;
+const MAX_SEARCH_LENGTH = 100;
+const MAX_PAGE_SIZE = 50;
+const MAX_PAGE_NUMBER = 1000000;
+
+const isValidPositiveInteger = (value, max) => {
+    if (
+        typeof value !== 'string' ||
+        !/^\d+$/.test(value)
+    ) {
+        return false;
+    }
+
+    const number = Number(value);
+
+    return (
+        Number.isSafeInteger(number) &&
+        number >= 1 &&
+        number <= max
+    );
+};
+
+const validateQueryText = (field, label, maxLength) =>
+    query(field)
+        .optional()
+        .custom((value) => {
+            if (typeof value !== 'string') {
+                throw new Error(`${label} must be text.`);
+            }
+
+            if (value.trim().length > maxLength) {
+                throw new Error(
+                    `${label} must not exceed ${maxLength} characters.`
+                );
+            }
+
+            return true;
+        })
+        .bail()
+        .trim();
 
 const isValidImageValue = (value) => {
     if (value === '') {
@@ -144,6 +183,48 @@ const validateAllowedFields = (requireFields = false) =>
 
         return true;
     });
+
+exports.getCommunityPostsValidation = [
+    query('page')
+        .optional()
+        .custom((value) =>
+            isValidPositiveInteger(value, MAX_PAGE_NUMBER)
+        )
+        .withMessage(
+            `Page must be an integer between 1 and ${MAX_PAGE_NUMBER}.`
+        ),
+
+    query('limit')
+        .optional()
+        .custom((value) =>
+            isValidPositiveInteger(value, MAX_PAGE_SIZE)
+        )
+        .withMessage(
+            `Limit must be an integer between 1 and ${MAX_PAGE_SIZE}.`
+        ),
+
+    validateQueryText(
+        'search',
+        'Search',
+        MAX_SEARCH_LENGTH
+    ),
+
+    validateQueryText(
+        'category',
+        'Category',
+        MAX_CATEGORY_LENGTH
+    ),
+
+    query('mine')
+        .optional()
+        .custom((value) =>
+            typeof value === 'string' &&
+            ['true', 'false', '1', '0'].includes(value)
+        )
+        .withMessage(
+            'Mine must be true, false, 1 or 0.'
+        ),
+];
 
 exports.createCommunityValidator = [
     validateTitle(),

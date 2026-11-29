@@ -16,6 +16,7 @@ const {
 
 const {
     createPriceValidator,
+    getPriceIndexesValidation,
 } = require('../validators');
 
 router.post(
@@ -29,6 +30,8 @@ router.post(
 router.get(
     '/',
     ensureAuthenticated,
+    getPriceIndexesValidation,
+    validateRequest,
     getPriceIndexes
 );
 

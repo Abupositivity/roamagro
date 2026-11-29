@@ -1,4 +1,4 @@
-const { body } = require('express-validator');
+const { body, query } = require('express-validator');
 
 const MAX_TITLE_LENGTH = 150;
 const MAX_CONTENT_LENGTH = 5000;
@@ -6,6 +6,9 @@ const MAX_CATEGORY_LENGTH = 100;
 const MAX_REGION_LENGTH = 100;
 const MAX_SOURCE_LENGTH = 2048;
 const MAX_IMAGE_URL_LENGTH = 2048;
+const MAX_SEARCH_LENGTH = 100;
+const MAX_PAGE_SIZE = 50;
+const MAX_PAGE_NUMBER = 1000000;
 
 const ALLOWED_FIELDS = [
     'title',
@@ -198,6 +201,118 @@ const validateAllowedFields = (requireFields = false) =>
 
         return true;
     });
+
+// Retrieval query validation helpers.
+
+const isValidPositiveInteger = (value, max) => {
+    if (
+        typeof value !== 'string' ||
+        !/^\d+$/.test(value)
+    ) {
+        return false;
+    }
+
+    const parsed = Number(value);
+
+    return (
+        Number.isSafeInteger(parsed) &&
+        parsed >= 1 &&
+        parsed <= max
+    );
+};
+
+const validateQueryText = (
+    field,
+    label,
+    max,
+    required = false
+) =>
+    query(field)
+        .optional()
+        .custom((value) => {
+            if (typeof value !== 'string') {
+                throw new Error(`${label} must be text.`);
+            }
+
+            const trimmed = value.trim();
+
+            if (required && !trimmed) {
+                throw new Error(`${label} cannot be empty.`);
+            }
+
+            if (trimmed.length > max) {
+                throw new Error(
+                    `${label} cannot exceed ${max} characters.`
+                );
+            }
+
+            return true;
+        });
+
+exports.getTipsValidation = [
+    query('page')
+        .optional()
+        .custom(value =>
+            isValidPositiveInteger(value, MAX_PAGE_NUMBER)
+        )
+        .withMessage(
+            `Page must be an integer between 1 and ${MAX_PAGE_NUMBER}.`
+        ),
+
+    query('limit')
+        .optional()
+        .custom(value =>
+            isValidPositiveInteger(value, MAX_PAGE_SIZE)
+        )
+        .withMessage(
+            `Limit must be an integer between 1 and ${MAX_PAGE_SIZE}.`
+        ),
+
+    validateQueryText(
+        'search',
+        'Search',
+        MAX_SEARCH_LENGTH
+    ),
+
+    validateQueryText(
+        'category',
+        'Category',
+        MAX_CATEGORY_LENGTH,
+        true
+    ),
+
+    validateQueryText(
+        'region',
+        'Region',
+        MAX_REGION_LENGTH,
+        true
+    ),
+
+    query('language')
+        .optional()
+        .custom(value =>
+            typeof value === 'string' &&
+            ['English', 'Hausa'].includes(value)
+        )
+        .withMessage(
+            'Language must be English or Hausa.'
+        ),
+
+    query('priority')
+        .optional()
+        .custom(value =>
+            typeof value === 'string' &&
+            ['Normal', 'Important', 'Urgent'].includes(value)
+        )
+        .withMessage('Invalid priority.'),
+
+    query('mine')
+        .optional()
+        .custom(value =>
+            value === 'true' || value === 'false'
+        )
+        .withMessage('Mine must be true or false.'),
+];
 
 exports.createTipValidation = [
     validateAllowedFields(),

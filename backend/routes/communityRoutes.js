@@ -18,6 +18,7 @@ const {
 } = require('../controllers/communityController');
 
 const {
+    getCommunityPostsValidation,
     createCommunityValidator,
     updateCommunityValidator,
     commentCommunityValidator,
@@ -26,6 +27,8 @@ const {
 router.get(
     '/',
     ensureAuthenticated,
+    getCommunityPostsValidation,
+    validateRequest,
     getCommunityPosts
 );
 

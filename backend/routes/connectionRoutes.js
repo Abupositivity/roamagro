@@ -1,9 +1,10 @@
-const express=require('express');
-const router=express.Router();
-const ensureAuthenticated=require('../middleware/ensureAuthenticated');
-const validateRequest=require('../middleware/validateRequest');
+const express = require('express');
+const router = express.Router();
 
-const{
+const ensureAuthenticated = require('../middleware/ensureAuthenticated');
+const validateRequest = require('../middleware/validateRequest');
+
+const {
     searchUsers,
     discoverUsers,
     getPublicProfile,
@@ -16,11 +17,13 @@ const{
     getConnections,
     getIncomingRequests,
     getOutgoingRequests
-}=require('../controllers/connectionController');
+} = require('../controllers/connectionController');
 
-const{
-    userIdValidator
-}=require('../validators/connectionValidator');
+const {
+    userIdValidator,
+    connectionPaginationValidator,
+    searchUsersValidator
+} = require('../validators/connectionValidator');
 
 router.use(
     ensureAuthenticated
@@ -28,26 +31,36 @@ router.use(
 
 router.get(
     '/search',
+    searchUsersValidator,
+    validateRequest,
     searchUsers
 );
 
 router.get(
     '/discover',
+    connectionPaginationValidator,
+    validateRequest,
     discoverUsers
 );
 
 router.get(
     '/requests/incoming',
+    connectionPaginationValidator,
+    validateRequest,
     getIncomingRequests
 );
 
 router.get(
     '/requests/outgoing',
+    connectionPaginationValidator,
+    validateRequest,
     getOutgoingRequests
 );
 
 router.get(
     '/',
+    connectionPaginationValidator,
+    validateRequest,
     getConnections
 );
 
@@ -100,4 +113,4 @@ router.delete(
     removeConnection
 );
 
-module.exports=router;
+module.exports = router;

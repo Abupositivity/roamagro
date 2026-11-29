@@ -113,6 +113,32 @@ CommunityPostSchema.index({
     user: 1
 });
 
+// Active and featured post retrieval
+CommunityPostSchema.index({
+    status: 1,
+    featured: -1,
+    createdAt: -1,
+    _id: -1
+});
+
+// Personal post retrieval
+CommunityPostSchema.index({
+    user: 1,
+    status: 1,
+    featured: -1,
+    createdAt: -1,
+    _id: -1
+});
+
+// Category-based post retrieval
+CommunityPostSchema.index({
+    status: 1,
+    category: 1,
+    featured: -1,
+    createdAt: -1,
+    _id: -1
+});
+
 module.exports = mongoose.model(
     'CommunityPost',
     CommunityPostSchema

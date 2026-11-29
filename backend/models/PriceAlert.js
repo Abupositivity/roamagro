@@ -62,6 +62,12 @@ PriceAlertSchema.index({
     active: 1,
 });
 
+PriceAlertSchema.index({
+    user: 1,
+    createdAt: -1,
+    _id: -1,
+});
+
 module.exports = mongoose.model(
     'PriceAlert',
     PriceAlertSchema
