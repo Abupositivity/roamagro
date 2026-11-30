@@ -1,5 +1,4 @@
 import { configureStore } from '@reduxjs/toolkit';
-import logger from 'redux-logger';
 
 import rootReducer from './reducers';
 
@@ -36,6 +35,8 @@ const store = configureStore({
         middleware.push(subscriptionSessionMiddleware);
 
         if (process.env.NODE_ENV !== 'production') {
+            const logger = require('redux-logger').default;
+
             middleware.push(logger);
         }
 

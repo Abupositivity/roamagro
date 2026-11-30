@@ -23,7 +23,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
-import logo from '../assets/images/logo.gif';
+import logo from '../assets/images/logo.webp';
 
 import InstallAppButton from '../components/pwa/InstallAppButton';
 
@@ -96,7 +96,7 @@ const Home = () => {
     ];
 
     return (
-        <Box>
+        <Box component="main">
             <Container maxWidth="lg">
                 <Stack spacing={8} sx={{ py: { xs: 4, md: 7 } }}>
                     <Box
@@ -110,17 +110,24 @@ const Home = () => {
                             component="img"
                             src={logo}
                             alt="RoamAgro"
-                            width={180}
-                            height={180}
+                            width={140}
+                            height={140}
                             loading="eager"
                             decoding="async"
                             sx={{
+                                display: 'block',
+                                mx: 'auto',
                                 width: {
                                     xs: 100,
                                     sm: 120,
                                     md: 140,
                                 },
-                                height: 'auto',
+                                height: {
+                                    xs: 100,
+                                    sm: 120,
+                                    md: 140,
+                                },
+                                objectFit: 'contain',
                             }}
                         />
 
@@ -141,6 +148,7 @@ const Home = () => {
 
                         <Typography
                             variant="h4"
+                            component="p"
                             color="text.secondary"
                             fontWeight={600}
                             sx={{
@@ -157,6 +165,7 @@ const Home = () => {
 
                         <Typography
                             variant="h6"
+                            component="p"
                             color="text.secondary"
                             sx={{
                                 mt: 2,
@@ -220,25 +229,34 @@ const Home = () => {
                                 sx={{
                                     minWidth: 180,
                                     py: 1.4,
+                                    color: (theme) =>
+                                        theme.palette.mode === 'dark'
+                                            ? '#00BF63'
+                                            : '#007A40',
                                 }}
                             >
                                 {t('Login')}
                             </Button>
 
                             <InstallAppButton
-                                variant="outlined"
-                                size="large"
-                                sx={{
-                                    minWidth: 180,
-                                    py: 1.4,
-                                }}
-                            />
+                            variant="outlined"
+                            size="large"
+                            sx={{
+                                minWidth: 180,
+                                py: 1.4,
+                                color: (theme) =>
+                                    theme.palette.mode === 'dark'
+                                        ? '#00BF63'
+                                        : '#007A40',
+                            }}
+                        />
                         </Stack>
                     </Box>
 
                     <Box>
                         <Typography
                             variant="h4"
+                            component="h2"
                             textAlign="center"
                             fontWeight={700}
                             gutterBottom
@@ -314,6 +332,7 @@ const Home = () => {
                                                 <Box>
                                                     <Typography
                                                         variant="h6"
+                                                        component="h3"
                                                         fontWeight={700}
                                                         gutterBottom
                                                     >
@@ -338,6 +357,7 @@ const Home = () => {
                     <Box>
                         <Typography
                             variant="h4"
+                            component="h2"
                             textAlign="center"
                             fontWeight={700}
                             gutterBottom
@@ -415,6 +435,7 @@ const Home = () => {
                     <Box>
                         <Typography
                             variant="h4"
+                            component="h2"
                             textAlign="center"
                             fontWeight={700}
                             gutterBottom
@@ -490,6 +511,7 @@ const Home = () => {
                     >
                         <Typography
                             variant="h4"
+                            component="h2"
                             fontWeight={700}
                             gutterBottom
                         >

@@ -18,7 +18,10 @@ import {
     Visibility,
     VisibilityOff
 } from "@mui/icons-material";
-import { GoogleLogin } from "@react-oauth/google";
+import {
+    GoogleLogin,
+    GoogleOAuthProvider
+} from "@react-oauth/google";
 import { useDispatch, useSelector } from "react-redux";
 import {
     register,
@@ -399,14 +402,20 @@ const Register = () => {
                                     justifyContent: "center"
                                 }}
                             >
-                                <GoogleLogin
-                                    onSuccess={handleGoogleSuccess}
-                                    onError={() =>
-                                        setLocalError(
-                                            t("Google registration failed. Please try again.")
-                                        )
+                                <GoogleOAuthProvider
+                                    clientId={
+                                        process.env.REACT_APP_GOOGLE_CLIENT_ID
                                     }
-                                />
+                                >
+                                    <GoogleLogin
+                                        onSuccess={handleGoogleSuccess}
+                                        onError={() =>
+                                            setLocalError(
+                                                t("Google registration failed. Please try again.")
+                                            )
+                                        }
+                                    />
+                                </GoogleOAuthProvider>
                             </Box>
 
                             <Typography align="center" variant="body2">

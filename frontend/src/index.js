@@ -8,7 +8,6 @@ import App from './App';
 import './i18n';
 
 import { BrowserRouter } from 'react-router-dom';
-import { GoogleOAuthProvider } from '@react-oauth/google';
 
 import {
     PWAInstallProvider,
@@ -26,15 +25,11 @@ const root = ReactDOM.createRoot(
 );
 
 root.render(
-    <GoogleOAuthProvider
-        clientId={process.env.REACT_APP_GOOGLE_CLIENT_ID}
-    >
-        <BrowserRouter>
-            <PWAInstallProvider>
-                <App />
-            </PWAInstallProvider>
-        </BrowserRouter>
-    </GoogleOAuthProvider>
+    <BrowserRouter>
+        <PWAInstallProvider>
+            <App />
+        </PWAInstallProvider>
+    </BrowserRouter>
 );
 
 serviceWorkerRegistration.register();

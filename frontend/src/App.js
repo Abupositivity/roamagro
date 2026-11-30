@@ -1,6 +1,7 @@
 import React, {
     useState,
     useEffect,
+    useMemo,
     lazy,
     Suspense,
 } from 'react';
@@ -27,7 +28,6 @@ import './styles/theme';
 // Essential components loaded immediately.
 import Home from './pages/Home';
 
-import PageLayout from './components/layout/PageLayout';
 import ConnectivityNotice from './components/layout/ConnectivityNotice';
 import PageLoader from './components/layout/PageLoader';
 import RouteErrorBoundary from './components/layout/RouteErrorBoundary';
@@ -38,6 +38,11 @@ import LanguageSwitcher from './components/LanguageSwitcher';
 import {
     PWAInstallDialogHost,
 } from './components/pwa/InstallAppDialog';
+
+// Protected application layout.
+const PageLayout = lazy(
+    () => import('./components/layout/PageLayout')
+);
 
 // Authentication pages.
 const Login = lazy(
@@ -214,14 +219,9 @@ const UserDashboardRoute = () => {
 const AppContent = () => {
     const location = useLocation();
 
-    const [darkMode, setDarkMode] = useState(false);
-
-    useEffect(() => {
-        const savedTheme =
-            localStorage.getItem('darkMode');
-
-        setDarkMode(savedTheme === 'true');
-    }, []);
+    const [darkMode, setDarkMode] = useState(
+        () => localStorage.getItem('darkMode') === 'true'
+    );
 
     useEffect(() => {
         localStorage.setItem(
@@ -230,29 +230,33 @@ const AppContent = () => {
         );
     }, [darkMode]);
 
-    const theme = createTheme({
-        palette: {
-            mode: darkMode ? 'dark' : 'light',
+    const theme = useMemo(
+        () =>
+            createTheme({
+                palette: {
+                    mode: darkMode ? 'dark' : 'light',
 
-            primary: {
-                main: '#00BF63',
-            },
+                    primary: {
+                        main: '#00BF63',
+                    },
 
-            background: {
-                default: darkMode
-                    ? '#121212'
-                    : '#F8F9FA',
-            },
-        },
+                    background: {
+                        default: darkMode
+                            ? '#121212'
+                            : '#F8F9FA',
+                    },
+                },
 
-        shape: {
-            borderRadius: 12,
-        },
+                shape: {
+                    borderRadius: 12,
+                },
 
-        typography: {
-            fontFamily: 'Roboto, sans-serif',
-        },
-    });
+                typography: {
+                    fontFamily: 'Roboto, sans-serif',
+                },
+            }),
+        [darkMode]
+    );
 
     const authPages = [
         '/',
