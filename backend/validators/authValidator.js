@@ -1,4 +1,4 @@
-const { body, query } = require('express-validator');
+const { body } = require('express-validator');
 
 const emailValidator = body('email')
     .isString()
@@ -21,7 +21,34 @@ const passwordValidator = field =>
         .withMessage('Password is required.')
         .bail()
         .isLength({ min: 6, max: 128 })
-        .withMessage('Password must be between 6 and 128 characters.');
+        .withMessage(
+            'Password must be between 6 and 128 characters.'
+        )
+        .bail()
+        .custom(value =>
+            Buffer.byteLength(value, 'utf8') <= 72
+        )
+        .withMessage(
+            'Password must not exceed 72 UTF-8 bytes.'
+        );
+
+const termsAcceptanceValidator = [
+    body('termsAccepted')
+        .optional()
+        .custom(value => typeof value === 'boolean')
+        .withMessage('Terms acceptance must be a boolean.'),
+
+    body('termsVersion')
+        .optional()
+        .isString()
+        .withMessage('Terms version must be a string.')
+        .bail()
+        .notEmpty()
+        .withMessage('Terms version is required.')
+        .bail()
+        .isLength({ max: 20 })
+        .withMessage('Terms version is invalid.')
+];
 
 exports.registerValidator = [
     body('name')
@@ -36,7 +63,8 @@ exports.registerValidator = [
         .withMessage('Name must be between 2 and 100 characters.')
         .escape(),
     emailValidator,
-    passwordValidator('password')
+    passwordValidator('password'),
+    ...termsAcceptanceValidator
 ];
 
 exports.loginValidator = [
@@ -62,16 +90,19 @@ exports.googleValidator = [
         .withMessage('Google authentication token is required.')
         .bail()
         .isLength({ max: 10000 })
-        .withMessage('Google authentication token is too long.')
+        .withMessage('Google authentication token is too long.'),
+    ...termsAcceptanceValidator
 ];
 
 exports.verifyEmailValidator = [
-    query('token')
+    body('token')
         .isString()
         .withMessage('Email verification token must be a string.')
         .bail()
         .matches(/^[a-fA-F0-9]{64}$/)
-        .withMessage('Email verification token is invalid.')
+        .withMessage('Email verification token is invalid.'),
+    passwordValidator('password'),
+    ...termsAcceptanceValidator
 ];
 
 exports.forgotPasswordValidator = [

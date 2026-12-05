@@ -4,7 +4,7 @@ import {
     resetNotificationSession
 } from './notificationActions';
 
-import{
+import {
     LOGIN_REQUEST,
     LOGIN_SUCCESS,
     LOGIN_FAIL,
@@ -27,56 +27,56 @@ import{
     UPDATE_PROFILE_SUCCESS,
     UPDATE_PROFILE_FAIL,
     LOGOUT
-}from'./types';
+} from './types';
 
-export const register=userData=>async dispatch=>{
-    dispatch({type:REGISTER_REQUEST});
+export const register = userData => async dispatch => {
+    dispatch({ type: REGISTER_REQUEST });
 
-    try{
-        const res=await api.post(
+    try {
+        const res = await api.post(
             '/auth/register',
             userData
         );
 
         dispatch({
-            type:REGISTER_SUCCESS,
-            payload:res.data
+            type: REGISTER_SUCCESS,
+            payload: res.data
         });
 
-        return{
-            success:true,
-            message:res.data.message,
-            email:res.data.data?.email
+        return {
+            success: true,
+            message: res.data.message,
+            email: res.data.data?.email
         };
-    }catch(error){
-        const message=
-            error.response?.data?.message||
+    } catch (error) {
+        const message =
+            error.response?.data?.message ||
             'Registration failed.';
 
         dispatch({
-            type:REGISTER_FAIL,
-            payload:message
+            type: REGISTER_FAIL,
+            payload: message
         });
 
-        return{
-            success:false,
+        return {
+            success: false,
             message
         };
     }
 };
 
-export const login=credentials=>async dispatch=>{
-    dispatch({type:LOGIN_REQUEST});
+export const login = credentials => async dispatch => {
+    dispatch({ type: LOGIN_REQUEST });
 
-    try{
-        const res=await api.post(
+    try {
+        const res = await api.post(
             '/auth/login',
             credentials
         );
 
-        const{token,user}=res.data.data;
+        const { token, user } = res.data.data;
 
-        localStorage.setItem('token',token);
+        localStorage.setItem('token', token);
         localStorage.setItem(
             'user',
             JSON.stringify(user)
@@ -85,49 +85,53 @@ export const login=credentials=>async dispatch=>{
         resetNotificationSession();
 
         dispatch({
-            type:LOGIN_SUCCESS,
-            payload:{
+            type: LOGIN_SUCCESS,
+            payload: {
                 token,
                 user
             }
         });
 
-        return{
-            success:true
+        return {
+            success: true
         };
-    }catch(error){
-        const message=
-            error.response?.data?.message||
+    } catch (error) {
+        const message =
+            error.response?.data?.message ||
             'Invalid email or password.';
 
         dispatch({
-            type:LOGIN_FAIL,
-            payload:message
+            type: LOGIN_FAIL,
+            payload: message
         });
 
-        return{
-            success:false,
+        return {
+            success: false,
             message
         };
     }
 };
 
-export const googleLogin=googleToken=>async dispatch=>{
+export const googleLogin = (
+    googleToken,
+    termsAcceptance = {}
+) => async dispatch => {
     dispatch({
-        type:GOOGLE_LOGIN_REQUEST
+        type: GOOGLE_LOGIN_REQUEST
     });
 
-    try{
-        const res=await api.post(
+    try {
+        const res = await api.post(
             '/auth/google',
             {
-                token:googleToken
+                token: googleToken,
+                ...termsAcceptance
             }
         );
 
-        const{token,user}=res.data.data;
+        const { token, user } = res.data.data;
 
-        localStorage.setItem('token',token);
+        localStorage.setItem('token', token);
         localStorage.setItem(
             'user',
             JSON.stringify(user)
@@ -136,76 +140,85 @@ export const googleLogin=googleToken=>async dispatch=>{
         resetNotificationSession();
 
         dispatch({
-            type:GOOGLE_LOGIN_SUCCESS,
-            payload:{
+            type: GOOGLE_LOGIN_SUCCESS,
+            payload: {
                 token,
                 user
             }
         });
 
-        return{
-            success:true
+        return {
+            success: true
         };
-    }catch(error){
-        const message=
-            error.response?.data?.message||
+    } catch (error) {
+        const message =
+            error.response?.data?.message ||
             'Google login failed.';
 
         dispatch({
-            type:GOOGLE_LOGIN_FAIL,
-            payload:message
+            type: GOOGLE_LOGIN_FAIL,
+            payload: message
         });
 
-        return{
-            success:false,
+        return {
+            success: false,
             message
         };
     }
 };
 
-export const verifyEmail=token=>async dispatch=>{
+export const verifyEmail = (
+    token,
+    password,
+    termsAcceptance = {}
+) => async dispatch => {
     dispatch({
-        type:VERIFY_EMAIL_REQUEST
+        type: VERIFY_EMAIL_REQUEST
     });
 
-    try{
-        const res=await api.get(
-            `/auth/verify-email?token=${encodeURIComponent(token)}`
+    try {
+        const res = await api.post(
+            '/auth/verify-email',
+            {
+                token,
+                password,
+                ...termsAcceptance
+            }
         );
 
         dispatch({
-            type:VERIFY_EMAIL_SUCCESS,
-            payload:res.data.message
+            type: VERIFY_EMAIL_SUCCESS,
+            payload: res.data.message
         });
 
-        return{
-            success:true,
-            message:res.data.message
+        return {
+            success: true,
+            message: res.data.message
         };
-    }catch(error){
-        const message=
-            error.response?.data?.message||
+    } catch (error) {
+        const message =
+            error.response?.data?.message ||
             'Email verification failed.';
 
         dispatch({
-            type:VERIFY_EMAIL_FAIL,
-            payload:message
+            type: VERIFY_EMAIL_FAIL,
+            payload: message
         });
 
-        return{
-            success:false,
+        return {
+            success: false,
             message
         };
     }
 };
 
-export const forgotPassword=email=>async dispatch=>{
+export const forgotPassword = email => async dispatch => {
     dispatch({
-        type:FORGOT_PASSWORD_REQUEST
+        type: FORGOT_PASSWORD_REQUEST
     });
 
-    try{
-        const res=await api.post(
+    try {
+        const res = await api.post(
             '/auth/forgot-password',
             {
                 email
@@ -213,38 +226,38 @@ export const forgotPassword=email=>async dispatch=>{
         );
 
         dispatch({
-            type:FORGOT_PASSWORD_SUCCESS,
-            payload:res.data.message
+            type: FORGOT_PASSWORD_SUCCESS,
+            payload: res.data.message
         });
 
-        return{
-            success:true,
-            message:res.data.message
+        return {
+            success: true,
+            message: res.data.message
         };
-    }catch(error){
-        const message=
-            error.response?.data?.message||
+    } catch (error) {
+        const message =
+            error.response?.data?.message ||
             'Unable to process password recovery.';
 
         dispatch({
-            type:FORGOT_PASSWORD_FAIL,
-            payload:message
+            type: FORGOT_PASSWORD_FAIL,
+            payload: message
         });
 
-        return{
-            success:false,
+        return {
+            success: false,
             message
         };
     }
 };
 
-export const resetPassword=(token,password)=>async dispatch=>{
+export const resetPassword = (token, password) => async dispatch => {
     dispatch({
-        type:RESET_PASSWORD_REQUEST
+        type: RESET_PASSWORD_REQUEST
     });
 
-    try{
-        const res=await api.post(
+    try {
+        const res = await api.post(
             '/auth/reset-password',
             {
                 token,
@@ -253,26 +266,26 @@ export const resetPassword=(token,password)=>async dispatch=>{
         );
 
         dispatch({
-            type:RESET_PASSWORD_SUCCESS,
-            payload:res.data.message
+            type: RESET_PASSWORD_SUCCESS,
+            payload: res.data.message
         });
 
-        return{
-            success:true,
-            message:res.data.message
+        return {
+            success: true,
+            message: res.data.message
         };
-    }catch(error){
-        const message=
-            error.response?.data?.message||
+    } catch (error) {
+        const message =
+            error.response?.data?.message ||
             'Unable to reset your password.';
 
         dispatch({
-            type:RESET_PASSWORD_FAIL,
-            payload:message
+            type: RESET_PASSWORD_FAIL,
+            payload: message
         });
 
-        return{
-            success:false,
+        return {
+            success: false,
             message
         };
     }
@@ -330,9 +343,9 @@ export const updateProfile = profileData => async dispatch => {
     }
 };
 
-export const deleteAccount=()=>async dispatch=>{
-    try{
-        const res=await api.delete(
+export const deleteAccount = () => async dispatch => {
+    try {
+        const res = await api.delete(
             '/users/account'
         );
 
@@ -342,53 +355,53 @@ export const deleteAccount=()=>async dispatch=>{
         resetNotificationSession();
 
         dispatch({
-            type:LOGOUT
+            type: LOGOUT
         });
 
-        return{
-            success:true,
-            message:res.data.message
+        return {
+            success: true,
+            message: res.data.message
         };
-    }catch(error){
-        const message=
-            error.response?.data?.message||
+    } catch (error) {
+        const message =
+            error.response?.data?.message ||
             'Unable to delete your account.';
 
-        return{
-            success:false,
+        return {
+            success: false,
             message
         };
     }
 };
 
-export const reportUser=(userId,data)=>async()=>{
-    try{
-        const res=await api.post(
+export const reportUser = (userId, data) => async () => {
+    try {
+        const res = await api.post(
             `/users/${userId}/report`,
             data
         );
 
-        return{
-            success:true,
-            message:res.data.message
+        return {
+            success: true,
+            message: res.data.message
         };
-    }catch(error){
-        return{
-            success:false,
+    } catch (error) {
+        return {
+            success: false,
             message:
-                error.response?.data?.message||
+                error.response?.data?.message ||
                 'Unable to submit report.'
         };
     }
 };
 
-export const logout=()=>dispatch=>{
+export const logout = () => dispatch => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
 
     resetNotificationSession();
 
     dispatch({
-        type:LOGOUT
+        type: LOGOUT
     });
 };

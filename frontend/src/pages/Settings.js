@@ -721,6 +721,54 @@ const Settings = ({ darkMode, setDarkMode }) => {
                                     variant="outlined"
                                 />
                             </Stack>
+
+                            {/* LEGAL DOCUMENTS */}
+                            <Stack
+                                direction={{
+                                    xs: 'column',
+                                    sm: 'row'
+                                }}
+                                spacing={1.5}
+                                flexWrap="wrap"
+                                useFlexGap
+                                sx={{ mt: 2.5 }}
+                            >
+                                <Button
+                                    variant="outlined"
+                                    startIcon={<Security />}
+                                    endIcon={<ArrowForward />}
+                                    onClick={() =>
+                                        navigate('/privacy-policy')
+                                    }
+                                    sx={{
+                                        borderRadius: 2.5,
+                                        width: {
+                                            xs: '100%',
+                                            sm: 'auto'
+                                        }
+                                    }}
+                                >
+                                    {t('Privacy Policy')}
+                                </Button>
+
+                                <Button
+                                    variant="outlined"
+                                    startIcon={<Info />}
+                                    endIcon={<ArrowForward />}
+                                    onClick={() =>
+                                        navigate('/terms-and-conditions')
+                                    }
+                                    sx={{
+                                        borderRadius: 2.5,
+                                        width: {
+                                            xs: '100%',
+                                            sm: 'auto'
+                                        }
+                                    }}
+                                >
+                                    {t('Terms and Conditions')}
+                                </Button>
+                            </Stack>
                         </CardContent>
                     </Card>
                 </Stack>

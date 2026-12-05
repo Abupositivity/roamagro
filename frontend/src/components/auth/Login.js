@@ -33,6 +33,11 @@ import {
     useNavigate
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import TermsAcceptance from "../../components/TermsAcceptance";
+import {
+    TERMS_VERSION,
+    TERMS_ACCEPTANCE_REQUIRED
+} from "../../config/terms";
 
 const Login = () => {
     const dispatch = useDispatch();
@@ -51,6 +56,7 @@ const Login = () => {
         password: ""
     });
 
+    const [termsAccepted, setTermsAccepted] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [localError, setLocalError] = useState("");
     const [success, setSuccess] = useState(false);
@@ -138,7 +144,15 @@ const Login = () => {
 
         try {
             const result = await dispatch(
-                googleLogin(response.credential)
+                googleLogin(
+                    response.credential,
+                    TERMS_ACCEPTANCE_REQUIRED
+                        ? {
+                            termsAccepted,
+                            termsVersion: TERMS_VERSION
+                        }
+                        : {}
+                )
             );
 
             if (!result?.success) {
@@ -203,7 +217,7 @@ const Login = () => {
 
                             {(localError || error) && (
                                 <Alert severity="error">
-                                    {localError || error}
+                                    {t(localError || error)}
                                 </Alert>
                             )}
 
@@ -252,8 +266,7 @@ const Login = () => {
                                                     >
                                                         {showPassword
                                                             ? <VisibilityOff />
-                                                            : <Visibility />
-                                                        }
+                                                            : <Visibility />}
                                                     </IconButton>
                                                 </InputAdornment>
                                             )
@@ -334,6 +347,28 @@ const Login = () => {
                                 />
                             </Box>
 
+                            {TERMS_ACCEPTANCE_REQUIRED && (
+                                <Stack spacing={1}>
+                                    <Typography
+                                        variant="body2"
+                                        color="text.secondary"
+                                    >
+                                        {t(
+                                            "Terms acceptance is required only if you are creating a new account with Google."
+                                        )}
+                                    </Typography>
+
+                                    <TermsAcceptance
+                                        checked={termsAccepted}
+                                        disabled={loading}
+                                        onChange={checked => {
+                                            setTermsAccepted(checked);
+                                            setLocalError("");
+                                        }}
+                                    />
+                                </Stack>
+                            )}
+
                             <Box
                                 sx={{
                                     display: "flex",
@@ -355,6 +390,43 @@ const Login = () => {
                                     />
                                 </GoogleOAuthProvider>
                             </Box>
+
+                            {/* LEGAL LINKS */}
+                            <Stack
+                                direction="row"
+                                spacing={2}
+                                justifyContent="center"
+                                flexWrap="wrap"
+                                useFlexGap
+                            >
+                                <Typography
+                                    component={Link}
+                                    to="/privacy-policy"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    variant="body2"
+                                    color="text.secondary"
+                                    sx={{
+                                        textDecoration: "underline"
+                                    }}
+                                >
+                                    {t("Privacy Policy")}
+                                </Typography>
+
+                                <Typography
+                                    component={Link}
+                                    to="/terms-and-conditions"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    variant="body2"
+                                    color="text.secondary"
+                                    sx={{
+                                        textDecoration: "underline"
+                                    }}
+                                >
+                                    {t("Terms and Conditions")}
+                                </Typography>
+                            </Stack>
 
                             <Typography align="center" variant="body2">
                                 {t("Don't have an account?")}{" "}

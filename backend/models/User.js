@@ -79,6 +79,14 @@ const UserSchema = new mongoose.Schema(
             type: Boolean,
             default: false
         },
+        termsAcceptedVersion: {
+            type: String,
+            default: null
+        },
+        termsAcceptedAt: {
+            type: Date,
+            default: null
+        },
         accountStatus: {
             type: String,
             enum: ['active', 'suspended'],

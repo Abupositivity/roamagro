@@ -1,0 +1,12 @@
+const TERMS_VERSION = '1.0';
+
+const TERMS_EFFECTIVE_DATE = '2027-01-01';
+
+const TERMS_ACCEPTANCE_REQUIRED =
+    process.env.TERMS_ACCEPTANCE_REQUIRED === 'true';
+
+module.exports = {
+    TERMS_VERSION,
+    TERMS_EFFECTIVE_DATE,
+    TERMS_ACCEPTANCE_REQUIRED
+};

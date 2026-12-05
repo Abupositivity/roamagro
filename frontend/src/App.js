@@ -142,6 +142,15 @@ const AdminAdvertisingGuide = lazy(
     () => import('./pages/AdminAdvertisingGuide')
 );
 
+// Public legal pages.
+const PrivacyPolicy = lazy(
+    () => import('./pages/PrivacyPolicy')
+);
+
+const TermsAndConditions = lazy(
+    () => import('./pages/TermsAndConditions')
+);
+
 const getDashboardPath = (role) => {
     switch (role) {
         case 'admin':
@@ -262,6 +271,8 @@ const AppContent = () => {
         '/',
         '/login',
         '/register',
+        '/privacy-policy',
+        '/terms-and-conditions',
     ];
 
     const showSwitchers =
@@ -300,6 +311,16 @@ const AppContent = () => {
                         <Route
                             path="/"
                             element={<Home />}
+                        />
+
+                        <Route
+                            path="/privacy-policy"
+                            element={<PrivacyPolicy />}
+                        />
+
+                        <Route
+                            path="/terms-and-conditions"
+                            element={<TermsAndConditions />}
                         />
 
                         <Route

@@ -9,6 +9,7 @@ const MongoStore = require('connect-mongo');
 const helmet = require('helmet');
 const compression = require('compression');
 const morgan = require('morgan');
+const { rateLimit } = require('express-rate-limit');
 
 require('./config/passportConfig');
 
@@ -31,7 +32,7 @@ const subscriptionRoutes = require('./routes/subscriptionRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 const advertisementRoutes = require('./routes/advertisementRoutes');
 
-const {handlePaystackWebhook,} = require('./controllers/paymentController');
+const { handlePaystackWebhook } = require('./controllers/paymentController');
 
 const getAllowedOrigins = () => {
     const configuredOrigins = (
@@ -96,6 +97,17 @@ const createApp = ({ sessionStore } = {}) => {
     const app = express();
     const allowedOrigins = getAllowedOrigins();
 
+    const apiLimiter = rateLimit({
+        windowMs: 15 * 60 * 1000,
+        limit: 600,
+        standardHeaders: 'draft-7',
+        legacyHeaders: false,
+        message: {
+            success: false,
+            message: 'Too many requests. Please try again later.',
+        },
+    });
+
     app.disable('x-powered-by');
     app.set('json spaces', 2);
 
@@ -156,6 +168,17 @@ const createApp = ({ sessionStore } = {}) => {
         }),
         handlePaystackWebhook
     );
+
+    app.use('/api/v1', (req, res, next) => {
+        if (
+            req.path === '/health' ||
+            req.method === 'OPTIONS'
+        ) {
+            return next();
+        }
+
+        return apiLimiter(req, res, next);
+    });
 
     app.use(express.json({
         limit: '10mb',

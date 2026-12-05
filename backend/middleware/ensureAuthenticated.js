@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const asyncHandler = require('./asyncHandler');
 const AppError = require('../utils/AppError');
@@ -54,6 +55,8 @@ module.exports = asyncHandler(async (req, res, next) => {
     if (
         !decoded ||
         typeof decoded.id !== 'string' ||
+        !mongoose.isObjectIdOrHexString(decoded.id) ||
+        !Number.isSafeInteger(decoded.exp) ||
         !Number.isSafeInteger(decoded.tokenVersion) ||
         decoded.tokenVersion < 0
     ) {
@@ -64,7 +67,11 @@ module.exports = asyncHandler(async (req, res, next) => {
     }
 
     const user = await User.findById(decoded.id)
-        .select('-password');
+        .select(
+            '-password -emailVerificationToken ' +
+            '-emailVerificationExpires -passwordResetToken ' +
+            '-passwordResetExpires'
+        );
 
     if (!user) {
         throw new AppError(
@@ -95,11 +102,20 @@ module.exports = asyncHandler(async (req, res, next) => {
         }
 
         user.accountStatus = 'active';
-        user.suspensionReason = undefined;
-        user.suspendedAt = undefined;
-        user.suspendedUntil = undefined;
+        user.suspensionReason = '';
+        user.suspendedAt = null;
+        user.suspendedUntil = null;
 
-        await user.save();
+        await user.save({
+            validateBeforeSave: false
+        });
+    }
+
+    if (!user.isVerified) {
+        throw new AppError(
+            'Please verify your email address.',
+            403
+        );
     }
 
     req.user = user;

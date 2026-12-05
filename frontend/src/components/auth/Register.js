@@ -32,6 +32,11 @@ import {
     useNavigate
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import TermsAcceptance from "../../components/TermsAcceptance";
+import {
+    TERMS_VERSION,
+    TERMS_ACCEPTANCE_REQUIRED
+} from "../../config/terms";
 
 const Register = () => {
     const dispatch = useDispatch();
@@ -51,6 +56,7 @@ const Register = () => {
         confirmPassword: ""
     });
 
+    const [termsAccepted, setTermsAccepted] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [localError, setLocalError] = useState("");
@@ -118,12 +124,23 @@ const Register = () => {
             return;
         }
 
+        if (TERMS_ACCEPTANCE_REQUIRED && !termsAccepted) {
+            setLocalError(
+                t("You must accept the Terms and Conditions to continue.")
+            );
+            return;
+        }
+
         try {
             const result = await dispatch(
                 register({
                     name,
                     email,
-                    password
+                    password,
+                    ...(TERMS_ACCEPTANCE_REQUIRED && {
+                        termsAccepted,
+                        termsVersion: TERMS_VERSION
+                    })
                 })
             );
 
@@ -167,9 +184,24 @@ const Register = () => {
             return;
         }
 
+        if (TERMS_ACCEPTANCE_REQUIRED && !termsAccepted) {
+            setLocalError(
+                t("You must accept the Terms and Conditions to continue.")
+            );
+            return;
+        }
+
         try {
             const result = await dispatch(
-                googleLogin(response.credential)
+                googleLogin(
+                    response.credential,
+                    TERMS_ACCEPTANCE_REQUIRED
+                        ? {
+                            termsAccepted,
+                            termsVersion: TERMS_VERSION
+                        }
+                        : {}
+                )
             );
 
             if (!result?.success) {
@@ -225,7 +257,7 @@ const Register = () => {
 
                             {(localError || error) && (
                                 <Alert severity="error">
-                                    {localError || error}
+                                    {t(localError || error)}
                                 </Alert>
                             )}
 
@@ -294,8 +326,7 @@ const Register = () => {
                                                     >
                                                         {showPassword
                                                             ? <VisibilityOff />
-                                                            : <Visibility />
-                                                        }
+                                                            : <Visibility />}
                                                     </IconButton>
                                                 </InputAdornment>
                                             )
@@ -333,13 +364,23 @@ const Register = () => {
                                                     >
                                                         {showConfirmPassword
                                                             ? <VisibilityOff />
-                                                            : <Visibility />
-                                                        }
+                                                            : <Visibility />}
                                                     </IconButton>
                                                 </InputAdornment>
                                             )
                                         }}
                                     />
+
+                                    {TERMS_ACCEPTANCE_REQUIRED && (
+                                        <TermsAcceptance
+                                            checked={termsAccepted}
+                                            disabled={loading || success}
+                                            onChange={checked => {
+                                                setTermsAccepted(checked);
+                                                setLocalError("");
+                                            }}
+                                        />
+                                    )}
 
                                     <Button
                                         fullWidth
@@ -417,6 +458,43 @@ const Register = () => {
                                     />
                                 </GoogleOAuthProvider>
                             </Box>
+
+                            {/* LEGAL LINKS */}
+                            <Stack
+                                direction="row"
+                                spacing={2}
+                                justifyContent="center"
+                                flexWrap="wrap"
+                                useFlexGap
+                            >
+                                <Typography
+                                    component={Link}
+                                    to="/privacy-policy"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    variant="body2"
+                                    color="text.secondary"
+                                    sx={{
+                                        textDecoration: "underline"
+                                    }}
+                                >
+                                    {t("Privacy Policy")}
+                                </Typography>
+
+                                <Typography
+                                    component={Link}
+                                    to="/terms-and-conditions"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    variant="body2"
+                                    color="text.secondary"
+                                    sx={{
+                                        textDecoration: "underline"
+                                    }}
+                                >
+                                    {t("Terms and Conditions")}
+                                </Typography>
+                            </Stack>
 
                             <Typography align="center" variant="body2">
                                 {t("Already have an account?")}{" "}

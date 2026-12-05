@@ -239,17 +239,17 @@ const Home = () => {
                             </Button>
 
                             <InstallAppButton
-                            variant="outlined"
-                            size="large"
-                            sx={{
-                                minWidth: 180,
-                                py: 1.4,
-                                color: (theme) =>
-                                    theme.palette.mode === 'dark'
-                                        ? '#00BF63'
-                                        : '#007A40',
-                            }}
-                        />
+                                variant="outlined"
+                                size="large"
+                                sx={{
+                                    minWidth: 180,
+                                    py: 1.4,
+                                    color: (theme) =>
+                                        theme.palette.mode === 'dark'
+                                            ? '#00BF63'
+                                            : '#007A40',
+                                }}
+                            />
                         </Stack>
                     </Box>
 
@@ -543,6 +543,49 @@ const Home = () => {
                         >
                             {t('Create Free Account')}
                         </Button>
+                    </Box>
+
+                    {/* LEGAL FOOTER */}
+                    <Box
+                        component="footer"
+                        textAlign="center"
+                        sx={{
+                            pt: 3,
+                            borderTop: 1,
+                            borderColor: 'divider',
+                        }}
+                    >
+                        <Stack
+                            direction="row"
+                            spacing={2}
+                            justifyContent="center"
+                            flexWrap="wrap"
+                            useFlexGap
+                        >
+                            <Typography
+                                component={Link}
+                                to="/privacy-policy"
+                                variant="body2"
+                                color="text.secondary"
+                                sx={{
+                                    textDecoration: 'underline',
+                                }}
+                            >
+                                {t('Privacy Policy')}
+                            </Typography>
+
+                            <Typography
+                                component={Link}
+                                to="/terms-and-conditions"
+                                variant="body2"
+                                color="text.secondary"
+                                sx={{
+                                    textDecoration: 'underline',
+                                }}
+                            >
+                                {t('Terms and Conditions')}
+                            </Typography>
+                        </Stack>
                     </Box>
                 </Stack>
             </Container>

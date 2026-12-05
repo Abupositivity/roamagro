@@ -85,14 +85,14 @@ const ResetPassword = () => {
                         replace: true,
                         state: {
                             message:
-                                result.message ||
+                                t(result.message) ||
                                 t("Password reset successfully. You can now log in.")
                         }
                     });
                 }, 1200);
             } else {
                 setLocalError(
-                    result?.message ||
+                    (result?.message && t(result.message)) ||
                     t("Unable to reset your password. Please try again.")
                 );
             }
