@@ -1,0 +1,4 @@
+#Mon Dec 07 11:37:37 WAT 2026
+base.0=C\:\\Users\\Abu Positivity\\roamagro\\android-twa\\app\\build\\intermediates\\dex\\release\\minifyReleaseWithR8\\classes.dex
+renamed.0=classes.dex
+path.0=classes.dex

@@ -1,0 +1,4 @@
+
+# Android signing credentials
+*.keystore
+*.jks

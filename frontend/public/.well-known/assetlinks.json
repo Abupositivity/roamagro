@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.roamagro.app",
+      "sha256_cert_fingerprints": [
+        "6C:1F:32:80:E2:62:9C:58:9B:28:6D:87:09:F8:69:94:FC:DB:30:EB:91:FC:89:FD:86:51:7E:49:7D:A5:C3:5F"
+      ]
+    }
+  }
+]
